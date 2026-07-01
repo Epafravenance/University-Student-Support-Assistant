@@ -216,3 +216,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+
+# .env files
+backend/.env
+frontend/.env
+
+
+node_modules/
+backend/logs/*.log
+*.pyc
