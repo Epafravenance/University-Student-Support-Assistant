@@ -240,7 +240,7 @@ All interactions are automatically logged to `backend/logs/app.log`:
 2026-06-25 10:01:00 | ERROR | Error answering question: Model is not running
 ```
 
----
+---git branch
 
 ## Notes
 
