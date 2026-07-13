@@ -1,5 +1,9 @@
-import requests
-from config import OLLAMA_URL, MODEL_NAME
+import os
+from groq import Groq
+
+client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
+
+MODEL_NAME = os.environ.get("MODEL_NAME", "llama3-8b-8192")
 
 SYSTEM_PROMPT = (
     "You are a University Student Support Assistant. "
@@ -20,9 +24,10 @@ def set_document_context(content, filename):
 
 
 def ask_llm(question: str) -> str:
-    """Send a question to Ollama. If a document is uploaded, include it as context."""
+    """Send a question to Groq and return the model's answer."""
+
     if _document_context["content"]:
-        prompt = (
+        user_message = (
             f"The following is the content of an uploaded document "
             f"({_document_context['filename']}):\n\n"
             f"{_document_context['content'][:3000]}\n\n"
@@ -30,13 +35,16 @@ def ask_llm(question: str) -> str:
             f"Student question: {question}"
         )
     else:
-        prompt = f"{SYSTEM_PROMPT}\n\nStudent question: {question}"
+        user_message = question
 
-    payload = {
-        "model": MODEL_NAME,
-        "prompt": prompt,
-        "stream": False,
-    }
-    response = requests.post(f"{OLLAMA_URL}/api/generate", json=payload, timeout=60)
-    response.raise_for_status()
-    return response.json().get("response", "").strip()
+    response = client.chat.completions.create(
+        model=MODEL_NAME,
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user",   "content": user_message},
+        ],
+        max_tokens=1024,
+        temperature=0.7,
+    )
+
+    return response.choices[0].message.content.strip()

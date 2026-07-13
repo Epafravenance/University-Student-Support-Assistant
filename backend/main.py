@@ -5,9 +5,8 @@ from datetime import datetime
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import requests as http_requests
 
-from config import OLLAMA_URL, MODEL_NAME, FRONTEND_ORIGIN
+from config import MODEL_NAME, FRONTEND_ORIGIN
 from llm_client import ask_llm, set_document_context
 
 # ── Logging ────────────────────────────────────────────
@@ -26,28 +25,26 @@ app.add_middleware(
     allow_origins=[FRONTEND_ORIGIN, "http://localhost:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
+    allow_origin_regex="https://.*\.vercel\.app",
 )
 
-# ── Request / Response models ──────────────────────────
+# ── Models ─────────────────────────────────────────────
 class AskRequest(BaseModel):
     question: str
 
 class FeedbackRequest(BaseModel):
     question: str
     answer: str
-    rating: str  # Good | Average | Poor
+    rating: str
 
 
 # ── GET /health ────────────────────────────────────────
 @app.get("/health")
 def health():
-    try:
-        r = http_requests.get(f"{OLLAMA_URL}/api/tags", timeout=3)
-        r.raise_for_status()
-        return {"status": "ok", "model": MODEL_NAME}
-    except Exception as e:
-        logging.error(f"Health check failed: {e}")
-        return {"status": "error", "detail": "LLM not reachable"}
+    groq_key = os.environ.get("GROQ_API_KEY")
+    if not groq_key:
+        return {"status": "error", "detail": "GROQ_API_KEY not set"}
+    return {"status": "ok", "model": MODEL_NAME}
 
 
 # ── POST /ask ──────────────────────────────────────────
@@ -64,7 +61,7 @@ def ask(payload: AskRequest):
         return {"answer": answer, "timestamp": timestamp}
     except Exception as e:
         logging.error(f"Error answering '{question}': {e}")
-        raise HTTPException(status_code=503, detail="Model is not running")
+        raise HTTPException(status_code=503, detail=f"Model error: {str(e)}")
 
 
 # ── POST /feedback ─────────────────────────────────────
@@ -103,7 +100,7 @@ async def upload(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail="Could not read file")
 
 
-# ── DELETE /upload/clear ────────────────────────────────
+# ── DELETE /upload/clear ───────────────────────────────
 @app.delete("/upload/clear")
 def clear_upload():
     set_document_context(None, None)
